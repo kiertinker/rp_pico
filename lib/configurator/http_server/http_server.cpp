@@ -107,7 +107,7 @@ HttpServer::~HttpServer() {
   // Sleep for a few seconds to allow the HTTP server to handle the "success" page redirect before shutting down.
   // This is a best effort workaround for the fact that the HTTP server does not have a built-in mechanism
   // to wait for the client to finish loading the page.
-  sleep_ms(5000);
+  sleep_ms(2000);
   instance_ = nullptr;
 }
 

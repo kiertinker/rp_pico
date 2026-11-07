@@ -3,7 +3,7 @@
 cmake_minimum_required(VERSION 3.13)
 
 set(CMAKE_C_STANDARD 11)
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Initialise pico_sdk from installed location
@@ -38,6 +38,10 @@ add_subdirectory(
     $ENV{PICO_LIB_PATH}/configurator
     "${CMAKE_CURRENT_BINARY_DIR}/configurator_build"
 )
+add_subdirectory(
+    $ENV{PICO_LIB_PATH}/persistor
+    "${CMAKE_CURRENT_BINARY_DIR}/persistor_build"
+)
 add_executable(ConfiguratorTester ConfiguratorTester.cpp )
 
 pico_set_program_name(ConfiguratorTester "ConfiguratorTester")
@@ -51,13 +55,15 @@ pico_enable_stdio_usb(ConfiguratorTester 1)
 target_link_libraries(ConfiguratorTester PRIVATE
     pico_stdlib
     configurator
+    persistor
     pico_cyw43_arch_lwip_threadsafe_background
 )
 
 # Add the standard include files to the build
 target_include_directories(ConfiguratorTester PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
-    $ENV{PICO_LIB_PATH}/congigurator
+    $ENV{PICO_LIB_PATH}/configurator
+    $ENV{PICO_LIB_PATH}/persistor
 )
 
 # Add the standard library to the build
