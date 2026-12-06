@@ -7,8 +7,9 @@
 
 #include <stdio.h>
 
-#include <string>
 #include <cstring>
+#include <span>
+#include <string>
 
 class HttpServer {
  public:
@@ -16,20 +17,17 @@ class HttpServer {
   static const char* cgiHandler(int iIndex, int iNumParams, char *pcParam[], char *pcValue[]);
   HttpServer(
       std::string_view page_title,
-      const std::vector<std::string_view>& value_descriptions,
-      ConfigurationValues* config_values);
-  void setLongDynamicData(
-      const std::vector<std::string_view>& value_descriptions,
-      const std::vector<const char*>& values,
-      bool empty_value_is_error);
+      const std::span<const std::string_view> value_descriptions,
+      configurator::ConfigurationValues* config_values);
+  void setLongDynamicData(const std::span<const char*> values, bool empty_value_is_error);
   ~HttpServer();
 
  private:
   std::string long_dynamic_data_;
   static const tCGI cgi_handlers[];
-  const std::vector<std::string_view>& value_descriptions_;
+  const std::span<const std::string_view> value_descriptions_;
   std::string_view page_title_;
-  ConfigurationValues* config_values_;
+  configurator::ConfigurationValues* config_values_;
   static HttpServer* instance_;
   mutex_t mtx_;
 };
@@ -72,9 +70,9 @@ const char* HttpServer::cgiHandler(int iIndex, int iNumParams, char *pcParam[], 
 
   // Ensure the request is hitting our registered index
   if (iIndex == 0) {
-    std::vector<const char*> values(pcValue, pcValue + iNumParams);
+    std::span values(const_cast<const char**>(pcValue), iNumParams);
     if (!(*instance_->config_values_)(values)) {
-      instance_->setLongDynamicData(instance_->value_descriptions_, values, true);
+      instance_->setLongDynamicData(values, true);
       return "/index.shtml"; // Go back to the index page so invalid values can be corrected.
     }
   } else {
@@ -89,11 +87,13 @@ const char* HttpServer::cgiHandler(int iIndex, int iNumParams, char *pcParam[], 
 }
 
 HttpServer::HttpServer(
-    std::string_view page_title, const std::vector<std::string_view>& value_descriptions, ConfigurationValues* config_values)
+    std::string_view page_title, const std::span<const std::string_view> value_descriptions, configurator::ConfigurationValues* config_values)
     : page_title_(page_title), value_descriptions_(value_descriptions), config_values_(config_values) {
   mutex_init(&mtx_);
   instance_ = this;
-  setLongDynamicData(value_descriptions, std::vector<const char*>(value_descriptions.size(), ""), false);
+  const char* t[4] = {"", "", "", ""};
+  std::span empty_values(t);
+  setLongDynamicData(empty_values, false);
   httpd_init();
   static const char* ssi_tag[] = {"fields"};
   http_set_ssi_handler(HttpServer::dynamicSsiHandler, reinterpret_cast<const char**>(ssi_tag), 1);
@@ -103,18 +103,16 @@ HttpServer::HttpServer(
 HttpServer::~HttpServer() {
   // EventLock destructor blocks until the mutex is released by the CGI handler,
   // which indicates that the configuration values have been successfully processed.
-  { EventLock lock(mtx_); }
+  { utils::EventLock lock(mtx_); }
   // Sleep for a few seconds to allow the HTTP server to handle the "success" page redirect before shutting down.
   // This is a best effort workaround for the fact that the HTTP server does not have a built-in mechanism
   // to wait for the client to finish loading the page.
+  printf("Configurations retrieved.  Waiting 2 seconds for Success page redirect to complete.");
   sleep_ms(2000);
   instance_ = nullptr;
 }
 
-void HttpServer::setLongDynamicData(
-    const std::vector<std::string_view>& value_descriptions,
-    const std::vector<const char*>& values,
-    bool empty_value_is_error) {
+void HttpServer::setLongDynamicData(const std::span<const char*> values, bool empty_value_is_error) {
   long_dynamic_data_.clear();
 
   // The CGI redirect "get" request requires unique id/names for each text input field,
@@ -128,7 +126,7 @@ void HttpServer::setLongDynamicData(
   constexpr size_t TEXT_NAME_TENS = 43;
   constexpr size_t TEXT_NAME_ONES = 44;
   std::string first_part("<input type=\"text\" id=\"text000\" name=\"text000\" placeholder=\"");
-  for (int i = 0; i < value_descriptions.size(); ++i) {
+  for (int i = 0; i < value_descriptions_.size(); ++i) {
     first_part.at(TEXT_ID_HUNDREDS) = '0' + (i / 100) % 10;
     first_part.at(TEXT_ID_TENS) = '0' + (i / 10) % 10;
     first_part.at(TEXT_ID_ONES) = '0' + i % 10;
@@ -136,7 +134,7 @@ void HttpServer::setLongDynamicData(
     first_part.at(TEXT_NAME_TENS) = '0' + (i / 10) % 10;
     first_part.at(TEXT_NAME_ONES) = '0' + i % 10;
     long_dynamic_data_ += first_part;
-    long_dynamic_data_ += value_descriptions[i];
+    long_dynamic_data_ += value_descriptions_[i];
     // empty_value_is_error is set, then we are processing the "fields" SSI tag after a failed CGI submission.
     // In this case, empty values entries indicate errors and we want to highlight any empty fields in red
     // and populate the text input fields with valid values that were submitted (i.e. where they are not nullptr).
@@ -158,7 +156,7 @@ void HttpServer::setLongDynamicData(
 
 void getConfigsFromHttpServer(
     std::string_view page_title,
-    const std::vector<std::string_view>& value_descriptions,
-    ConfigurationValues* config_values) {
+    const std::span<const std::string_view> value_descriptions,
+    configurator::ConfigurationValues* config_values) {
   HttpServer http_server(page_title, value_descriptions, config_values);
 }

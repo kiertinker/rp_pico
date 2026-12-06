@@ -6,28 +6,28 @@
 
 #include "configurator.h"
 #include "http_server.h"
-#include "utils/scope_guard.h"
+#include "utils/scoped_guard.h"
 
 
-namespace config_provisioning {
+namespace configurator {
 
 ConfigurationError getConfigurationValues(
     const ConfigOpts& config_opts,
     std::string_view page_title,
-    const std::vector<std::string_view>& value_descriptions,
-    ConfigurationValues* config_values) {
-  if (config_opts.ssid.size() == 0) return ConfigurationError::INVALID_SSID;
-  if (config_opts.auth != WPA_AUTH::OPEN && config_opts.password.size() == 0) return ConfigurationError::WPA_AUTH_REQUIRED_PASSWORD;
-  if (cyw43_arch_init()) return ConfigurationError::ACCESS_POINT_FAILURE;
+    const std::span<const std::string_view> value_descriptions,
+    configurator::ConfigurationValues* config_values) {
+  if (config_opts.ssid.size() == 0) return configurator::ConfigurationError::INVALID_SSID;
+  if (config_opts.auth != configurator::WPA_AUTH::OPEN && config_opts.password.size() == 0) return configurator::ConfigurationError::WPA_AUTH_REQUIRED_PASSWORD;
+  if (cyw43_arch_init()) return configurator::ConfigurationError::ACCESS_POINT_FAILURE;
 
-  ScopeGuard arch_deinit_guard([]() { cyw43_arch_deinit(); });
+  utils::ScopedGuard arch_deinit_guard([]() { cyw43_arch_deinit(); });
 
   // Start the access point (WPA2)
   cyw43_arch_enable_ap_mode(
       config_opts.ssid.data(),
       config_opts.auth == WPA_AUTH::OPEN ? nullptr : config_opts.password.data(),
       static_cast<uint32_t>(config_opts.auth));
-  ScopeGuard ap_mode_disable_guard([]() { cyw43_arch_disable_ap_mode(); });
+  utils::ScopedGuard ap_mode_disable_guard([]() { cyw43_arch_disable_ap_mode(); });
  
   // Gateway address and subnet mask handed out to clients
   ip_addr_t gw, mask;
@@ -37,7 +37,7 @@ ConfigurationError getConfigurationValues(
   // DHCP server so connected devices get an address automatically
   dhcp_server_t dhcp_server;
   dhcp_server_init(&dhcp_server, &gw, &mask);
-  ScopeGuard dhcp_server_deinit_guard([&dhcp_server]() { dhcp_server_deinit(&dhcp_server); });
+  utils::ScopedGuard dhcp_server_deinit_guard([&dhcp_server]() { dhcp_server_deinit(&dhcp_server); });
 
   // Blink the onboard LED so you can see it's running
   getConfigsFromHttpServer(page_title, value_descriptions, config_values);

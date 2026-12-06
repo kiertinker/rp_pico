@@ -1,10 +1,12 @@
 #pragma once
 
-#include <vector>
-#include <string_view>
+#include <span>
+
+namespace configurator {
 
 class ConfigurationValues {
  public:
-  virtual bool operator()(std::vector<const char*>& values) = 0;
+  virtual bool operator()(std::span<const char*>& values) = 0;
 };
 
+}  // namespace configurator

@@ -2,10 +2,10 @@
 
 #include "common.h"
 
-#include <vector>
+#include <span>
 #include <string_view>
 
-namespace config_provisioning {
+namespace configurator {
 
 enum class ConfigurationError {
   OK,
@@ -32,7 +32,7 @@ struct ConfigOpts {
 ConfigurationError getConfigurationValues(
     const ConfigOpts& config_opts,
     std::string_view page_title,
-    const std::vector<std::string_view>& value_descriptions,
+    const std::span<const std::string_view> value_descriptions,
     ConfigurationValues *config_values);
 
-} // namespace config_provisioning
+} // namespace configurator

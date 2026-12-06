@@ -1,6 +1,8 @@
 #pragma once
 #include "pico/mutex.h"
 
+namespace utils {
+
 class EventLock {
  public:
   EventLock(mutex& mtx) : mtx_(mtx) {
@@ -20,3 +22,5 @@ class EventLock {
   mutex& mtx_;
   bool released = false;
 };
+
+}  // namespace utils

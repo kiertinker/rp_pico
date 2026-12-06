@@ -7,7 +7,7 @@
 #include "configurator.h"
 #include "persistor.h"
 
-using namespace config_provisioning;
+using namespace configurator;
 class ConfiguratorTesterValues : public ConfigurationValues {
   std::string firstValue_;
   std::string secondValue_;
